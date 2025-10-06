@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Absensi Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .view { display: none; }
+        .view.active { display: block; }
+        .sidebar-link { transition: all 0.2s ease-in-out; }
+        .sidebar-link:hover, .sidebar-link.active {
+            background-color: #3b82f6; /* bg-blue-600 */
+            color: white;
+            transform: translateX(4px);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.flex { display: flex; }
+        .badge-tooltip .tooltip-text {
+            visibility: hidden;
+            width: 120px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px 0;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -60px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .badge-tooltip:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+        .tab-button.active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Container Utama -->
+    <div id="app" class="max-w-7xl mx-auto p-4">
+
+        <!-- 1. Halaman Login -->
+        <div id="login-view" class="view active">
+            <div class="min-h-screen flex items-center justify-center">
+                <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
+                    <h1 class="text-3xl font-bold text-center text-blue-600 mb-2">Absensi Online</h1>
+                    <p class="text-center text-gray-500 mb-6">Selamat Datang! Silakan login.</p>
+                    
+                    <div id="login-error" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
+                      <span class="block sm:inline">Username atau password salah.</span>
+                    </div>
+
+                    <form id="login-form">
+                        <div class="mb-4">
+                            <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                            <input type="text" id="username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Masukkan username" required>
+                        </div>
+                        <div class="mb-6">
+                            <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                            <input type="password" id="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Masukkan password" required>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-300">Login</button>
+                    </form>
+                    <div class="mt-4 text-xs text-gray-500 text-center">
+                        <p class="font-bold">Akun Demo:</p>
+                        <p>Admin: `admin` / `admin123`</p>
+                        <p>Guru: `guru` / `guru123`</p>
+                        <p>Siswa: `siswa` / `siswa123`</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Halaman Admin -->
+        <div id="admin-view" class="view">
+            <header class="bg-white shadow-md rounded-xl p-4 mb-6 flex justify-between items-center">
+                <h1 class="text-2xl font-bold text-blue-600">Dashboard Admin</h1>
+                <button id="admin-logout-btn" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600">Logout</button>
+            </header>
+            <div class="flex flex-col md:flex-row gap-6">
+                <!-- Sidebar Admin -->
+                <aside class="w-full md:w-1/4">
+                    <div class="bg-white p-4 rounded-xl shadow-lg">
+                        <nav id="admin-nav" class="space-y-2">
+                            <a href="#dashboard" data-target="admin-dashboard-content" class="sidebar-link active flex items-center p-3 rounded-lg">Dashboard</a>
+                            <a href="#users" data-target="admin-users-content" class="sidebar-link flex items-center p-3 rounded-lg">Manajemen Pengguna</a>
+                            <a href="#classes" data-target="admin-classes-content" class="sidebar-link flex items-center p-3 rounded-lg">Manajemen Kelas</a>
+                            <a href="#reports" data-target="admin-reports-content" class="sidebar-link flex items-center p-3 rounded-lg">Laporan Absensi</a>
+                            <a href="#gamification" data-target="admin-gamification-content" class="sidebar-link flex items-center p-3 rounded-lg">Gamifikasi & Reward</a>
+                        </nav>
+                    </div>
+                </aside>
+                <!-- Konten Admin -->
+                <main class="w-full md:w-3/4">
+                    <div id="admin-dashboard-content" class="admin-content-view active">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="bg-white p-6 rounded-xl shadow-lg">
+                                <h3 class="font-bold text-lg text-blue-500">Total Siswa</h3>
+                                <p id="total-students" class="text-3xl font-bold">0</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-xl shadow-lg">
+                                <h3 class="font-bold text-lg text-green-500">Total Guru</h3>
+                                <p id="total-teachers" class="text-3xl font-bold">0</p>
+                            </div>
+                            <div class="bg-white p-6 rounded-xl shadow-lg">
+                                <h3 class="font-bold text-lg text-yellow-500">Hadir Hari Ini</h3>
+                                <p id="present-today" class="text-3xl font-bold">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="admin-users-content" class="admin-content-view hidden">
+                        <div class="bg-white p-6 rounded-xl shadow-lg">
+                            <div class="flex justify-between items-center mb-4">
+                               <h2 class="text-xl font-bold">Daftar Pengguna</h2>
+                               <button id="add-user-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Tambah Pengguna</button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full bg-white">
+                                    <thead class="bg-gray-200">
+                                        <tr>
+                                            <th class="py-2 px-4 border-b">Nama</th>
+                                            <th class="py-2 px-4 border-b">Role</th>
+                                            <th class="py-2 px-4 border-b">Username</th>
+                                            <th class="py-2 px-4 border-b">Poin</th>
+                                            <th class="py-2 px-4 border-b">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="user-list-table">
+                                        <!-- Data pengguna akan dimasukkan di sini oleh JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="admin-classes-content" class="admin-content-view hidden">
+                        <div class="bg-white p-6 rounded-xl shadow-lg">
+                           <div class="flex justify-between items-center mb-4">
+                               <h2 class="text-xl font-bold">Daftar Kelas</h2>
+                               <button id="add-class-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Tambah Kelas</button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full bg-white">
+                                    <thead class="bg-gray-200">
+                                        <tr>
+                                            <th class="py-2 px-4 border-b">ID</th>
+                                            <th class="py-2 px-4 border-b">Nama Kelas</th>
+                                            <th class="py-2 px-4 border-b">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="class-list-table">
+                                        <!-- Data kelas akan dimasukkan di sini oleh JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="admin-reports-content" class="admin-content-view hidden">
+                         <div class="bg-white p-6 rounded-xl shadow-lg space-y-8">
+                            <!-- Tabs -->
+                            <div class="border-b border-gray-200">
+                                <nav id="report-tabs" class="flex space-x-4" aria-label="Tabs">
+                                    <button data-target="daily-report-panel" class="tab-button active font-medium px-3 py-2 border-b-2">Laporan Harian</button>
+                                    <button data-target="extracurricular-report-panel" class="tab-button font-medium px-3 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Laporan Ekstrakurikuler</button>
+                                </nav>
+                            </div>
+
+                            <!-- Daily Report Panel -->
+                            <div id="daily-report-panel" class="report-panel space-y-8">
+                               <div>
+                                    <h2 class="text-xl font-bold mb-4">Laporan Harian</h2>
+                                    <div class="mb-4">
+                                        <label for="report-date" class="block text-sm font-medium text-gray-700">Pilih Tanggal:</label>
+                                        <input type="date" id="report-date" class="mt-1 block w-full md:w-1/3 p-2 border border-gray-300 rounded-lg">
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full bg-white">
+                                            <thead class="bg-gray-200">
+                                                <tr>
+                                                    <th class="py-2 px-4 border-b">Nama</th>
+                                                    <th class="py-2 px-4 border-b">Status</th>
+                                                    <th class="py-2 px-4 border-b">Jam Masuk</th>
+                                                    <th class="py-2 px-4 border-b">Jam Pulang</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="daily-report-table"></tbody>
+                                        </table>
+                                    </div>
+                               </div>
+                               <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                   <div>
+                                       <h3 class="text-lg font-bold mb-2 text-green-600">Siswa Paling Rajin (Bulan Ini)</h3>
+                                       <div id="top-students-list" class="space-y-2"></div>
+                                   </div>
+                                   <div>
+                                       <h3 class="text-lg font-bold mb-2 text-red-600">Siswa Perlu Perhatian (Bulan Ini)</h3>
+                                       <div id="bottom-students-list" class="space-y-2"></div>
+                                   </div>
+                               </div>
+                               <div>
+                                   <h2 class="text-xl font-bold mb-4 text-orange-600">Analitik Prediktif: Siswa Berisiko</h2>
+                                   <p class="text-sm text-gray-600 mb-2">Siswa yang terdeteksi memiliki catatan alpa lebih dari 2 kali bulan ini.</p>
+                                   <div id="at-risk-students-list" class="space-y-2"></div>
+                               </div>
+                            </div>
+                            
+                            <!-- Extracurricular Report Panel -->
+                            <div id="extracurricular-report-panel" class="report-panel hidden">
+                                <h2 class="text-xl font-bold mb-4">Laporan Kehadiran Ekstrakurikuler</h2>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full bg-white">
+                                        <thead class="bg-gray-200">
+                                            <tr>
+                                                <th class="py-2 px-4 border-b">Nama</th>
+                                                <th class="py-2 px-4 border-b">Kegiatan</th>
+                                                <th class="py-2 px-4 border-b">Tanggal Hadir</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="extracurricular-report-table"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                     <div id="admin-gamification-content" class="admin-content-view hidden">
+                        <div class="bg-white p-6 rounded-xl shadow-lg space-y-8">
+                            <div>
+                                <h2 class="text-xl font-bold mb-4">Papan Peringkat Siswa (Poin)</h2>
+                                <div id="leaderboard-list" class="space-y-2"></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <h2 class="text-xl font-bold">Manajemen Reward</h2>
+                                    <button id="add-reward-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Tambah Reward</button>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full bg-white">
+                                        <thead class="bg-gray-200">
+                                            <tr>
+                                                <th class="py-2 px-4 border-b">Nama Reward</th>
+                                                <th class="py-2 px-4 border-b">Biaya Poin</th>
+                                                <th class="py-2 px-4 border-b">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="reward-list-table"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- 3. Halaman User (Siswa/Guru) -->
+        <div id="user-view" class="view">
+            <header class="bg-white shadow-md rounded-xl p-4 mb-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-blue-600">Selamat Datang, <span id="user-name-display"></span>!</h1>
+                    <p class="text-gray-500">Silakan lakukan absensi hari ini.</p>
+                </div>
+                <button id="user-logout-btn" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600">Logout</button>
+            </header>
+            <main>
+                <!-- Gamification Section -->
+                <div id="gamification-student-view" class="hidden bg-white p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-xl font-bold mb-4">Pencapaian Saya</h2>
+                    <div class="flex justify-around items-center text-center">
+                        <div>
+                            <p class="text-gray-500">Total Poin</p>
+                            <p id="user-points" class="text-4xl font-bold text-yellow-500">0</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Badge Didapat</p>
+                            <div id="user-badges" class="flex gap-4 mt-2 justify-center">
+                                <!-- Badges go here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Area Absensi -->
+                <div class="bg-white p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-xl font-bold mb-4">Absensi Hari Ini: <span id="current-date"></span></h2>
+                    <div id="attendance-notification" class="hidden p-4 mb-4 text-sm rounded-lg" role="alert"></div>
+                    <div class="flex items-center justify-center gap-4">
+                        <button id="check-in-btn" class="bg-green-500 text-white px-8 py-4 rounded-lg text-lg font-bold hover:bg-green-600 disabled:bg-gray-400 disabled:cursor-not-allowed">Absen Masuk</button>
+                        <button id="check-out-btn" class="bg-yellow-500 text-white px-8 py-4 rounded-lg text-lg font-bold hover:bg-yellow-600 disabled:bg-gray-400 disabled:cursor-not-allowed" disabled>Absen Pulang</button>
+                    </div>
+                </div>
+                
+                <!-- Absensi Non-Akademik -->
+                 <div class="bg-white p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-xl font-bold mb-4">Absensi Kegiatan Non-Akademik</h2>
+                    <div class="flex flex-col md:flex-row items-center gap-4">
+                        <select id="extracurricular-select" class="w-full md:w-2/3 px-4 py-2 border border-gray-300 rounded-lg">
+                            <!-- Options will be populated by JS -->
+                        </select>
+                        <button id="extracurricular-check-in-btn" class="w-full md:w-1/3 bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700">Hadir</button>
+                    </div>
+                </div>
+
+                <!-- Toko Reward -->
+                <div id="reward-shop-view" class="hidden bg-white p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-xl font-bold mb-4">Toko Reward</h2>
+                    <div id="reward-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Rewards list will be populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Riwayat Absensi -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4">Riwayat Absensi Saya</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full bg-white">
+                            <thead class="bg-gray-200">
+                                <tr>
+                                    <th class="py-2 px-4 border-b">Tanggal</th>
+                                    <th class="py-2 px-4 border-b">Jam Masuk</th>
+                                    <th class="py-2 px-4 border-b">Jam Pulang</th>
+                                    <th class="py-2 px-4 border-b">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendance-history-table">
+                                <!-- Data absensi akan dimasukkan di sini oleh JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals (same as before) -->
+    <div id="user-modal" class="modal">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-lg">
+            <h2 id="modal-title" class="text-2xl font-bold mb-6">Tambah Pengguna Baru</h2>
+            <form id="user-form">
+                <input type="hidden" id="user-id">
+                <div class="mb-4">
+                    <label for="modal-name" class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
+                    <input type="text" id="modal-name" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                </div>
+                <div class="mb-4">
+                    <label for="modal-username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="modal-username" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                </div>
+                <div class="mb-4">
+                    <label for="modal-role" class="block text-sm font-medium text-gray-700">Role</label>
+                    <select id="modal-role" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                        <option value="siswa">Siswa</option>
+                        <option value="guru">Guru</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <label for="modal-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="modal-password" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="Isi untuk mengatur password baru">
+                </div>
+                <div class="flex justify-end gap-4">
+                    <button type="button" id="cancel-user-modal-btn" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Batal</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="class-modal" class="modal">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-lg">
+            <h2 id="class-modal-title" class="text-2xl font-bold mb-6">Tambah Kelas Baru</h2>
+            <form id="class-form">
+                <input type="hidden" id="class-id">
+                <div class="mb-4">
+                    <label for="class-modal-name" class="block text-sm font-medium text-gray-700">Nama Kelas</label>
+                    <input type="text" id="class-modal-name" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required placeholder="Contoh: Kelas X-A">
+                </div>
+                <div class="flex justify-end gap-4">
+                    <button type="button" id="cancel-class-modal-btn" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Batal</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="reward-modal" class="modal">
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-lg">
+            <h2 id="reward-modal-title" class="text-2xl font-bold mb-6">Tambah Reward Baru</h2>
+            <form id="reward-form">
+                <input type="hidden" id="reward-id">
+                <div class="mb-4">
+                    <label for="reward-modal-name" class="block text-sm font-medium text-gray-700">Nama Reward</label>
+                    <input type="text" id="reward-modal-name" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required placeholder="Contoh: Voucher Pulsa 5k">
+                </div>
+                <div class="mb-4">
+                    <label for="reward-modal-cost" class="block text-sm font-medium text-gray-700">Biaya Poin</label>
+                    <input type="number" id="reward-modal-cost" class="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg" required placeholder="Contoh: 100">
+                </div>
+                <div class="flex justify-end gap-4">
+                    <button type="button" id="cancel-reward-modal-btn" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400">Batal</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- DATABASE SIMULATION ---
+        let users = [
+            { id: 1, name: 'Admin Utama', username: 'admin', password: 'admin123', role: 'admin' },
+            { id: 2, name: 'Budi Santoso, S.Pd.', username: 'guru', password: 'guru123', role: 'guru' },
+            { id: 3, name: 'Siti Aminah', username: 'siswa', password: 'siswa123', role: 'siswa', classId: 1, points: 150, badges: ['tepat-waktu'] },
+            { id: 4, name: 'Ahmad Dahlan', username: 'siswa2', password: 'siswa123', role: 'siswa', classId: 1, points: 20, badges: [] },
+            { id: 5, name: 'Rina Kartika, M.Kom.', username: 'guru2', password: 'guru123', role: 'guru' },
+            { id: 6, name: 'Eko Prasetyo', username: 'siswa3', password: 'siswa123', role: 'siswa', classId: 2, points: 90, badges: ['tepat-waktu'] },
+            { id: 7, name: 'Dewi Lestari', username: 'siswa4', password: 'siswa123', role: 'siswa', classId: 2, points: 50, badges: [] },
+        ];
+        
+        let classes = [ { id: 1, name: 'Kelas X-A' }, { id: 2, name: 'Kelas XI-B' } ];
+        
+        const badgesData = {
+            'rajin-seminggu': { name: 'Rajin Seminggu', icon: '📅', description: 'Hadir 5 hari berturut-turut!' },
+            'tepat-waktu': { name: 'Tepat Waktu', icon: '⏱️', description: 'Selalu absen masuk sebelum jam 07.15.' }
+        };
+
+        let rewards = [
+            { id: 1, name: 'Voucher Pulsa Rp 5.000', cost: 50 },
+            { id: 2, name: 'Buku Tulis Ekstra', cost: 100 },
+            { id: 3, name: 'Diskon 10% di Kantin', cost: 150 }
+        ];
+
+        let attendanceRecords = [
+             { userId: 3, date: '2025-09-29', checkIn: '07:01', checkOut: '15:00', status: 'Hadir' },
+             { userId: 3, date: '2025-09-28', checkIn: '07:05', checkOut: '15:00', status: 'Hadir' },
+             { userId: 3, date: '2025-09-27', checkIn: '07:00', checkOut: '15:02', status: 'Hadir' },
+             { userId: 3, date: '2025-09-26', checkIn: '07:02', checkOut: '15:01', status: 'Hadir' },
+             { userId: 3, date: '2025-09-25', checkIn: '07:03', checkOut: '15:00', status: 'Hadir' }, // For 5-day streak
+             { userId: 4, date: '2025-09-29', checkIn: null, checkOut: null, status: 'Alpa' },
+             { userId: 4, date: '2025-09-28', checkIn: null, checkOut: null, status: 'Alpa' },
+             { userId: 4, date: '2025-09-26', checkIn: null, checkOut: null, status: 'Alpa' },
+             { userId: 4, date: '2025-09-27', checkIn: '07:30', checkOut: '14:30', status: 'Hadir' },
+             { userId: 2, date: '2025-09-29', checkIn: '06:50', checkOut: '16:05', status: 'Hadir' },
+             { userId: 2, date: '2025-09-28', checkIn: '06:55', checkOut: '16:00', status: 'Hadir' },
+             { userId: 6, date: '2025-09-29', checkIn: '07:10', checkOut: '15:05', status: 'Hadir' },
+             { userId: 6, date: '2025-09-28', checkIn: '07:15', checkOut: '15:00', status: 'Hadir' },
+        ];
+        
+        // NEW DATA
+        const academicCalendar = {
+            holidays: ['2025-10-10', '2025-10-17'],
+            holidayNames: { '2025-10-10': 'Libur Maulid Nabi Muhammad SAW' }
+        };
+        
+        const extracurricularActivities = [
+            { id: 1, name: 'Pramuka' }, { id: 2, name: 'Paskibra' }, { id: 3, name: 'Basket' }
+        ];
+        
+        let extracurricularAttendance = [
+            { userId: 3, activityId: 1, date: '2025-09-26' },
+            { userId: 6, activityId: 3, date: '2025-09-27' }
+        ];
+        
+        let loggedInUser = null;
+
+        // --- DOM ELEMENTS (NEW AND OLD) ---
+        const views = document.querySelectorAll('.view');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const adminNav = document.getElementById('admin-nav');
+        const adminContentViews = document.querySelectorAll('.admin-content-view');
+        const userListTable = document.getElementById('user-list-table');
+        const addUserBtn = document.getElementById('add-user-btn');
+        const userModal = document.getElementById('user-modal');
+        const userForm = document.getElementById('user-form');
+        const cancelUserModalBtn = document.getElementById('cancel-user-modal-btn');
+        const modalTitle = document.getElementById('modal-title');
+        const classListTable = document.getElementById('class-list-table');
+        const addClassBtn = document.getElementById('add-class-btn');
+        const classModal = document.getElementById('class-modal');
+        const classForm = document.getElementById('class-form');
+        const cancelClassModalBtn = document.getElementById('cancel-class-modal-btn');
+        const classModalTitle = document.getElementById('class-modal-title');
+        const reportDateInput = document.getElementById('report-date');
+        const dailyReportTable = document.getElementById('daily-report-table');
+        const topStudentsList = document.getElementById('top-students-list');
+        const bottomStudentsList = document.getElementById('bottom-students-list');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const rewardListTable = document.getElementById('reward-list-table');
+        const addRewardBtn = document.getElementById('add-reward-btn');
+        const rewardModal = document.getElementById('reward-modal');
+        const rewardForm = document.getElementById('reward-form');
+        const cancelRewardModalBtn = document.getElementById('cancel-reward-modal-btn');
+        const rewardModalTitle = document.getElementById('reward-modal-title');
+        const userNameDisplay = document.getElementById('user-name-display');
+        const currentDateDisplay = document.getElementById('current-date');
+        const checkInBtn = document.getElementById('check-in-btn');
+        const checkOutBtn = document.getElementById('check-out-btn');
+        const attendanceHistoryTable = document.getElementById('attendance-history-table');
+        const attendanceNotification = document.getElementById('attendance-notification');
+        const gamificationStudentView = document.getElementById('gamification-student-view');
+        const userPointsDisplay = document.getElementById('user-points');
+        const userBadgesDisplay = document.getElementById('user-badges');
+        const rewardShopView = document.getElementById('reward-shop-view');
+        const rewardListDisplay = document.getElementById('reward-list');
+        const adminLogoutBtn = document.getElementById('admin-logout-btn');
+        const userLogoutBtn = document.getElementById('user-logout-btn');
+        // NEW DOM ELEMENTS
+        const atRiskStudentsList = document.getElementById('at-risk-students-list');
+        const extracurricularSelect = document.getElementById('extracurricular-select');
+        const extracurricularCheckInBtn = document.getElementById('extracurricular-check-in-btn');
+        const reportTabs = document.getElementById('report-tabs');
+        const reportPanels = document.querySelectorAll('.report-panel');
+        const extracurricularReportTable = document.getElementById('extracurricular-report-table');
+
+        // --- FUNCTIONS ---
+        const switchView = (viewId) => {
+            views.forEach(view => view.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        };
+        
+        const getTodayDateString = () => new Date('2025-09-29T08:00:00').toISOString().split('T')[0];
+
+        // --- LOGIN & LOGOUT ---
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const user = users.find(u => u.username === username && u.password === password);
+            if (user) {
+                loggedInUser = user;
+                loginError.classList.add('hidden');
+                if (user.role === 'admin') {
+                    switchView('admin-view');
+                    initAdminDashboard();
+                } else {
+                    switchView('user-view');
+                    initUserDashboard();
+                }
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        });
+        
+        const logout = () => {
+            loggedInUser = null;
+            loginForm.reset();
+            switchView('login-view');
+        };
+        
+        adminLogoutBtn.addEventListener('click', logout);
+        userLogoutBtn.addEventListener('click', logout);
+
+        // --- ADMIN DASHBOARD ---
+        const initAdminDashboard = () => {
+            document.getElementById('total-students').textContent = users.filter(u => u.role === 'siswa').length;
+            document.getElementById('total-teachers').textContent = users.filter(u => u.role === 'guru').length;
+            document.getElementById('present-today').textContent = attendanceRecords.filter(r => r.date === getTodayDateString() && r.status === 'Hadir').length;
+            reportDateInput.value = getTodayDateString();
+            renderUserList();
+            renderClassList();
+            renderAttendanceReport(getTodayDateString());
+            renderStudentRankings();
+            renderLeaderboard();
+            renderRewardManagementList();
+            renderPredictiveAnalytics(); // NEW
+            renderExtracurricularReport(); // NEW
+            switchAdminContent('admin-dashboard-content');
+        };
+        
+        const switchAdminContent = (targetId) => {
+            adminContentViews.forEach(view => view.classList.add('hidden'));
+            document.getElementById(targetId).classList.remove('hidden');
+            document.querySelectorAll('#admin-nav .sidebar-link').forEach(link => {
+                link.classList.remove('active');
+                if(link.dataset.target === targetId) link.classList.add('active');
+            });
+        }
+        
+        adminNav.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (e.target.matches('.sidebar-link')) switchAdminContent(e.target.dataset.target);
+        });
+        
+        reportTabs.addEventListener('click', (e) => {
+            if (e.target.matches('.tab-button')) {
+                reportTabs.querySelectorAll('.tab-button').forEach(tab => tab.classList.remove('active'));
+                e.target.classList.add('active');
+                reportPanels.forEach(panel => panel.classList.add('hidden'));
+                document.getElementById(e.target.dataset.target).classList.remove('hidden');
+            }
+        });
+
+        // --- Admin: User, Class, and Reward Management (mostly unchanged) ---
+        const renderUserList = () => {
+            userListTable.innerHTML = '';
+            users.filter(u => u.role !== 'admin').forEach(user => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${user.name}</td>
+                    <td class="py-2 px-4 border-b capitalize">${user.role}</td>
+                    <td class="py-2 px-4 border-b">${user.username}</td>
+                    <td class="py-2 px-4 border-b">${user.role === 'siswa' ? user.points : '-'}</td>
+                    <td class="py-2 px-4 border-b">
+                        <button class="bg-yellow-500 text-white px-2 py-1 text-sm rounded hover:bg-yellow-600 edit-user-btn" data-id="${user.id}">Edit</button>
+                        <button class="bg-red-500 text-white px-2 py-1 text-sm rounded hover:bg-red-600 delete-user-btn" data-id="${user.id}">Hapus</button>
+                    </td>
+                `;
+                userListTable.appendChild(tr);
+            });
+        };
+        const showUserModal = (isEdit = false, user = null) => {
+            userForm.reset();
+            document.getElementById('user-id').value = '';
+            if (isEdit && user) {
+                modalTitle.textContent = "Edit Pengguna";
+                document.getElementById('user-id').value = user.id;
+                document.getElementById('modal-name').value = user.name;
+                document.getElementById('modal-username').value = user.username;
+                document.getElementById('modal-username').disabled = true;
+                document.getElementById('modal-role').value = user.role;
+                document.getElementById('modal-password').placeholder = "Kosongkan jika tidak ingin mengubah";
+            } else {
+                modalTitle.textContent = "Tambah Pengguna Baru";
+                document.getElementById('modal-username').disabled = false;
+                document.getElementById('modal-password').placeholder = "Wajib diisi untuk pengguna baru";
+            }
+            userModal.classList.add('flex');
+        };
+        const hideUserModal = () => userModal.classList.remove('flex');
+        addUserBtn.addEventListener('click', () => showUserModal());
+        cancelUserModalBtn.addEventListener('click', hideUserModal);
+        userForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('user-id').value;
+            const name = document.getElementById('modal-name').value;
+            const username = document.getElementById('modal-username').value;
+            const role = document.getElementById('modal-role').value;
+            const password = document.getElementById('modal-password').value;
+            if (id) {
+                const user = users.find(u => u.id == id);
+                user.name = name; user.role = role;
+                if (password) user.password = password;
+            } else {
+                const newId = users.length > 0 ? Math.max(...users.map(u => u.id)) + 1 : 1;
+                if(!password) { alert("Password wajib diisi!"); return; }
+                const newUser = { id: newId, name, username, password, role };
+                if(role === 'siswa') { newUser.points = 0; newUser.badges = []; }
+                users.push(newUser);
+            }
+            renderUserList(); initAdminDashboard(); hideUserModal();
+        });
+        userListTable.addEventListener('click', (e) => {
+            const id = e.target.dataset.id;
+            if (e.target.classList.contains('edit-user-btn')) { showUserModal(true, users.find(u => u.id == id)); }
+            if (e.target.classList.contains('delete-user-btn')) {
+                if(confirm('Yakin hapus?')) {
+                    users = users.filter(u => u.id != id);
+                    renderUserList(); initAdminDashboard();
+                }
+            }
+        });
+        // Class Management (unchanged)
+        const renderClassList = () => {
+            classListTable.innerHTML = '';
+            classes.forEach(cls => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${cls.id}</td>
+                    <td class="py-2 px-4 border-b">${cls.name}</td>
+                    <td class="py-2 px-4 border-b">
+                        <button class="bg-yellow-500 text-white px-2 py-1 text-sm rounded hover:bg-yellow-600 edit-class-btn" data-id="${cls.id}">Edit</button>
+                        <button class="bg-red-500 text-white px-2 py-1 text-sm rounded hover:bg-red-600 delete-class-btn" data-id="${cls.id}">Hapus</button>
+                    </td>`;
+                classListTable.appendChild(tr);
+            });
+        };
+        const showClassModal = (isEdit = false, cls = null) => {
+            classForm.reset();
+            document.getElementById('class-id').value = '';
+            if (isEdit && cls) {
+                classModalTitle.textContent = "Edit Kelas";
+                document.getElementById('class-id').value = cls.id;
+                document.getElementById('class-modal-name').value = cls.name;
+            } else {
+                classModalTitle.textContent = "Tambah Kelas Baru";
+            }
+            classModal.classList.add('flex');
+        };
+        const hideClassModal = () => classModal.classList.remove('flex');
+        addClassBtn.addEventListener('click', () => showClassModal());
+        cancelClassModalBtn.addEventListener('click', hideClassModal);
+        classForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('class-id').value;
+            const name = document.getElementById('class-modal-name').value;
+            if(id) { classes.find(c => c.id == id).name = name; } 
+            else { classes.push({ id: classes.length > 0 ? Math.max(...classes.map(c => c.id)) + 1 : 1, name }); }
+            renderClassList(); hideClassModal();
+        });
+        classListTable.addEventListener('click', (e) => {
+            const id = e.target.dataset.id;
+            if (e.target.classList.contains('edit-class-btn')) { showClassModal(true, classes.find(c => c.id == id)); }
+            if (e.target.classList.contains('delete-class-btn')) {
+                if(confirm('Yakin hapus?')) {
+                    classes = classes.filter(c => c.id != id);
+                    renderClassList();
+                }
+            }
+        });
+
+        // --- Admin: Reports (UPDATED) ---
+        const renderAttendanceReport = (filterDate) => {
+            dailyReportTable.innerHTML = '';
+            const dayRecords = attendanceRecords.filter(r => r.date === filterDate);
+            if(dayRecords.length === 0){
+                dailyReportTable.innerHTML = `<tr><td colspan="4" class="text-center p-4">Tidak ada data absensi.</td></tr>`;
+                return;
+            }
+            dayRecords.forEach(record => {
+                const user = users.find(u => u.id === record.userId);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${user.name}</td>
+                    <td class="py-2 px-4 border-b">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${record.status === 'Hadir' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${record.status}</span>
+                    </td>
+                    <td class="py-2 px-4 border-b">${record.checkIn || '-'}</td>
+                    <td class="py-2 px-4 border-b">${record.checkOut || '-'}</td>
+                `;
+                dailyReportTable.appendChild(tr);
+            });
+        };
+        const renderStudentRankings = () => {
+            const studentAttendances = {};
+            users.filter(u => u.role === 'siswa').forEach(s => studentAttendances[s.id] = { name: s.name, count: 0 });
+            attendanceRecords.forEach(r => {
+                if (studentAttendances[r.userId] && r.status === 'Hadir') studentAttendances[r.userId].count++;
+            });
+            const sortedStudents = Object.values(studentAttendances).sort((a,b) => b.count - a.count);
+            topStudentsList.innerHTML = '';
+            sortedStudents.slice(0, 3).forEach(s => topStudentsList.innerHTML += `<div class="bg-gray-50 p-2 rounded-lg flex justify-between"><span>${s.name}</span> <span class="font-bold">${s.count} Hari</span></div>`);
+            bottomStudentsList.innerHTML = '';
+            sortedStudents.slice(-3).reverse().forEach(s => bottomStudentsList.innerHTML += `<div class="bg-gray-50 p-2 rounded-lg flex justify-between"><span>${s.name}</span> <span class="font-bold">${s.count} Hari</span></div>`);
+        };
+        reportDateInput.addEventListener('change', (e) => renderAttendanceReport(e.target.value));
+
+        // NEW: Predictive Analytics & Extracurricular Report
+        const renderPredictiveAnalytics = () => {
+            atRiskStudentsList.innerHTML = '';
+            const atRiskStudents = users.filter(user => {
+                if (user.role !== 'siswa') return false;
+                const absenceCount = attendanceRecords.filter(r => r.userId === user.id && r.status === 'Alpa').length;
+                return absenceCount > 2;
+            });
+            
+            if (atRiskStudents.length > 0) {
+                atRiskStudents.forEach(s => {
+                    const absenceCount = attendanceRecords.filter(r => r.userId === s.id && r.status === 'Alpa').length;
+                    atRiskStudentsList.innerHTML += `
+                        <div class="bg-orange-50 p-3 rounded-lg flex justify-between">
+                            <span>${s.name}</span>
+                            <span class="font-bold text-orange-600">${absenceCount} kali alpa</span>
+                        </div>`;
+                });
+            } else {
+                atRiskStudentsList.innerHTML = `<p class="text-gray-500">Tidak ada siswa yang terdeteksi berisiko saat ini.</p>`;
+            }
+        };
+
+        const renderExtracurricularReport = () => {
+            extracurricularReportTable.innerHTML = '';
+            if (extracurricularAttendance.length === 0) {
+                extracurricularReportTable.innerHTML = `<tr><td colspan="3" class="text-center p-4">Belum ada data kehadiran.</td></tr>`;
+                return;
+            }
+            extracurricularAttendance.forEach(rec => {
+                const user = users.find(u => u.id === rec.userId);
+                const activity = extracurricularActivities.find(a => a.id === rec.activityId);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${user.name}</td>
+                    <td class="py-2 px-4 border-b">${activity.name}</td>
+                    <td class="py-2 px-4 border-b">${new Date(rec.date).toLocaleDateString('id-ID')}</td>`;
+                extracurricularReportTable.appendChild(tr);
+            });
+        };
+        
+
+        // --- Admin: Gamification (unchanged) ---
+        const renderLeaderboard = () => {
+            leaderboardList.innerHTML = '';
+            users.filter(u => u.role === 'siswa').sort((a, b) => b.points - a.points)
+                 .slice(0, 5).forEach((s, index) => {
+                const medal = ['🥇', '🥈', '🥉'][index] || `#${index + 1}`;
+                leaderboardList.innerHTML += `<div class="bg-gray-50 p-3 rounded-lg flex items-center justify-between"><div><span class="text-xl mr-2">${medal}</span><span>${s.name}</span></div><span class="font-bold text-yellow-500">${s.points} Poin</span></div>`;
+            });
+        };
+        const renderRewardManagementList = () => {
+            rewardListTable.innerHTML = '';
+            rewards.forEach(reward => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${reward.name}</td>
+                    <td class="py-2 px-4 border-b">${reward.cost}</td>
+                    <td class="py-2 px-4 border-b">
+                        <button class="bg-yellow-500 text-white px-2 py-1 text-sm rounded hover:bg-yellow-600 edit-reward-btn" data-id="${reward.id}">Edit</button>
+                        <button class="bg-red-500 text-white px-2 py-1 text-sm rounded hover:bg-red-600 delete-reward-btn" data-id="${reward.id}">Hapus</button>
+                    </td>`;
+                rewardListTable.appendChild(tr);
+            });
+        };
+        const showRewardModal = (isEdit = false, reward = null) => {
+            rewardForm.reset();
+            document.getElementById('reward-id').value = '';
+            if (isEdit && reward) {
+                rewardModalTitle.textContent = "Edit Reward";
+                document.getElementById('reward-id').value = reward.id;
+                document.getElementById('reward-modal-name').value = reward.name;
+                document.getElementById('reward-modal-cost').value = reward.cost;
+            } else { rewardModalTitle.textContent = "Tambah Reward Baru"; }
+            rewardModal.classList.add('flex');
+        };
+        const hideRewardModal = () => rewardModal.classList.remove('flex');
+        addRewardBtn.addEventListener('click', () => showRewardModal());
+        cancelRewardModalBtn.addEventListener('click', hideRewardModal);
+        rewardForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('reward-id').value;
+            const name = document.getElementById('reward-modal-name').value;
+            const cost = parseInt(document.getElementById('reward-modal-cost').value);
+            if (id) {
+                const reward = rewards.find(r => r.id == id);
+                reward.name = name; reward.cost = cost;
+            } else {
+                rewards.push({ id: rewards.length > 0 ? Math.max(...rewards.map(r => r.id)) + 1 : 1, name, cost });
+            }
+            renderRewardManagementList(); hideRewardModal();
+        });
+        rewardListTable.addEventListener('click', (e) => {
+            const id = e.target.dataset.id;
+            if (e.target.classList.contains('edit-reward-btn')) { showRewardModal(true, rewards.find(r => r.id == id)); }
+            if (e.target.classList.contains('delete-reward-btn')) {
+                if (confirm('Yakin hapus?')) {
+                    rewards = rewards.filter(r => r.id != id);
+                    renderRewardManagementList();
+                }
+            }
+        });
+
+        // --- USER DASHBOARD (UPDATED) ---
+        const initUserDashboard = () => {
+            userNameDisplay.textContent = loggedInUser.name;
+            currentDateDisplay.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            // Populate extracurricular dropdown
+            extracurricularSelect.innerHTML = extracurricularActivities.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+
+            if (loggedInUser.role === 'siswa') {
+                gamificationStudentView.classList.remove('hidden');
+                rewardShopView.classList.remove('hidden');
+                renderUserGamification();
+                renderRewardShop();
+            } else {
+                gamificationStudentView.classList.add('hidden');
+                rewardShopView.classList.add('hidden');
+            }
+            updateAttendanceStatus();
+            renderAttendanceHistory();
+        };
+
+        // --- User: Gamification & Rewards (UPDATED) ---
+        const renderUserGamification = () => {
+            userPointsDisplay.textContent = loggedInUser.points;
+            userBadgesDisplay.innerHTML = '';
+            if (loggedInUser.badges.length === 0) {
+                userBadgesDisplay.innerHTML = `<span class="text-sm text-gray-500">Belum ada badge</span>`;
+            }
+            loggedInUser.badges.forEach(badgeId => {
+                const badge = badgesData[badgeId];
+                if (badge) {
+                    userBadgesDisplay.innerHTML += `<div class="relative badge-tooltip"><span class="text-3xl cursor-pointer">${badge.icon}</span><span class="tooltip-text">${badge.name}: ${badge.description}</span></div>`;
+                }
+            });
+        };
+        const renderRewardShop = () => {
+            rewardListDisplay.innerHTML = '';
+            rewards.forEach(reward => {
+                const canAfford = loggedInUser.points >= reward.cost;
+                rewardListDisplay.innerHTML += `
+                    <div class="border rounded-lg p-4 flex flex-col justify-between ${canAfford ? 'bg-white' : 'bg-gray-100 opacity-70'}">
+                        <div><h3 class="font-bold">${reward.name}</h3><p class="text-sm text-yellow-600 font-semibold">${reward.cost} Poin</p></div>
+                        <button class="mt-4 w-full text-white px-3 py-2 rounded-lg text-sm redeem-reward-btn ${canAfford ? 'bg-green-500 hover:bg-green-600' : 'bg-gray-400 cursor-not-allowed'}" data-id="${reward.id}" ${!canAfford ? 'disabled' : ''}>Tukar</button>
+                    </div>`;
+            });
+        };
+        rewardListDisplay.addEventListener('click', (e) => {
+            if(e.target.classList.contains('redeem-reward-btn')) {
+                const reward = rewards.find(r => r.id == e.target.dataset.id);
+                if (reward && loggedInUser.points >= reward.cost) {
+                    if (confirm(`Tukarkan ${reward.cost} poin dengan "${reward.name}"?`)) {
+                        loggedInUser.points -= reward.cost;
+                        alert('Selamat! Reward berhasil ditukarkan.');
+                        renderUserGamification(); renderRewardShop(); renderUserList();
+                    }
+                }
+            }
+        });
+
+        // --- User: Attendance (UPDATED) ---
+        const updateAttendanceStatus = () => {
+            const today = getTodayDateString();
+            
+            // Check for holidays
+            if (academicCalendar.holidays.includes(today)) {
+                const holidayName = academicCalendar.holidayNames[today] || 'Hari Libur Sekolah';
+                showNotification(`Hari ini adalah hari libur: ${holidayName}.`, 'bg-indigo-100', 'text-indigo-800');
+                checkInBtn.disabled = true;
+                checkOutBtn.disabled = true;
+                return;
+            }
+
+            const todayRecord = attendanceRecords.find(r => r.userId === loggedInUser.id && r.date === today);
+            attendanceNotification.classList.add('hidden');
+            if (todayRecord) {
+                if (todayRecord.checkIn && !todayRecord.checkOut) {
+                    checkInBtn.disabled = true; checkOutBtn.disabled = false;
+                    showNotification(`Anda sudah absen masuk jam ${todayRecord.checkIn}. Jangan lupa absen pulang.`, 'bg-blue-100', 'text-blue-800');
+                } else if (todayRecord.checkIn && todayRecord.checkOut) {
+                    checkInBtn.disabled = true; checkOutBtn.disabled = true;
+                    showNotification(`Absensi hari ini selesai. Masuk: ${todayRecord.checkIn}, Pulang: ${todayRecord.checkOut}.`, 'bg-green-100', 'text-green-800');
+                }
+            } else {
+                checkInBtn.disabled = false; checkOutBtn.disabled = true;
+                showNotification(`Anda belum melakukan absensi hari ini.`, 'bg-yellow-100', 'text-yellow-800');
+            }
+        };
+        const showNotification = (message, bgColor, textColor) => {
+            attendanceNotification.textContent = message;
+            attendanceNotification.className = `p-4 mb-4 text-sm rounded-lg ${bgColor} ${textColor}`;
+        };
+        const renderAttendanceHistory = () => {
+            attendanceHistoryTable.innerHTML = '';
+            const userRecords = attendanceRecords.filter(r => r.userId === loggedInUser.id);
+            if(userRecords.length === 0){
+                attendanceHistoryTable.innerHTML = `<tr><td colspan="4" class="text-center p-4">Belum ada riwayat.</td></tr>`; return;
+            }
+            userRecords.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(record => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2 px-4 border-b">${new Date(record.date).toLocaleDateString('id-ID')}</td>
+                    <td class="py-2 px-4 border-b">${record.checkIn || '-'}</td>
+                    <td class="py-2 px-4 border-b">${record.checkOut || '-'}</td>
+                    <td class="py-2 px-4 border-b"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${record.status === 'Hadir' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${record.status}</span></td>`;
+                attendanceHistoryTable.appendChild(tr);
+            });
+        };
+        const checkAndAwardBadges = (user) => {
+            // Logic for 'rajin-seminggu' badge
+            const userRecords = attendanceRecords.filter(r => r.userId === user.id && r.status === 'Hadir')
+                                                 .sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (userRecords.length >= 5) {
+                let consecutiveDays = 0;
+                let lastDate = new Date(userRecords[0].date);
+                for (let i = 1; i < userRecords.length; i++) {
+                    let currentDate = new Date(userRecords[i].date);
+                    let diffTime = lastDate - currentDate;
+                    let diffDays = diffTime / (1000 * 60 * 60 * 24);
+                    if (diffDays === 1) {
+                        consecutiveDays++;
+                    } else {
+                        break; // Streak broken
+                    }
+                    lastDate = currentDate;
+                }
+                if (consecutiveDays >= 4 && !user.badges.includes('rajin-seminggu')) {
+                     user.badges.push('rajin-seminggu');
+                     alert('Selamat! Anda mendapatkan badge "Rajin Seminggu"! 📅');
+                }
+            }
+        };
+
+        checkInBtn.addEventListener('click', () => {
+            const now = new Date();
+            const currentTime = now.toTimeString().split(' ')[0].substring(0, 5);
+            const today = getTodayDateString();
+            
+            attendanceRecords.push({ userId: loggedInUser.id, date: today, checkIn: currentTime, checkOut: null, status: 'Hadir' });
+            
+            if (loggedInUser.role === 'siswa') {
+                loggedInUser.points += 10;
+                checkAndAwardBadges(loggedInUser);
+                alert('Absen berhasil! Anda mendapatkan 10 poin.');
+                renderUserGamification(); renderRewardShop();
+            }
+            
+            updateAttendanceStatus(); renderAttendanceHistory();
+        });
+        checkOutBtn.addEventListener('click', () => {
+            const now = new Date();
+            const currentTime = now.toTimeString().split(' ')[0].substring(0, 5);
+            const today = getTodayDateString();
+            const todayRecord = attendanceRecords.find(r => r.userId === loggedInUser.id && r.date === today);
+            if (todayRecord) todayRecord.checkOut = currentTime;
+            updateAttendanceStatus(); renderAttendanceHistory();
+        });
+        
+        // NEW: Extracurricular check-in
+        extracurricularCheckInBtn.addEventListener('click', () => {
+            const activityId = parseInt(extracurricularSelect.value);
+            const activityName = extracurricularActivities.find(a => a.id === activityId).name;
+            const today = getTodayDateString();
+            
+            // Prevent duplicate check-in
+            const existingRecord = extracurricularAttendance.find(r => r.userId === loggedInUser.id && r.activityId === activityId && r.date === today);
+            if (existingRecord) {
+                alert(`Anda sudah absen untuk kegiatan ${activityName} hari ini.`);
+                return;
+            }
+            
+            extracurricularAttendance.push({ userId: loggedInUser.id, activityId, date: today });
+            alert(`Berhasil absen untuk kegiatan ${activityName}!`);
+        });
+
+        // --- INITIALIZATION ---
+        switchView('login-view');
+    });
+    </script>
+</body>
+</html>
+
